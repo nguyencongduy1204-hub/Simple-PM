@@ -10,6 +10,8 @@ bun run build    # xuất ra dist/
 ```
 
 ## Deploy miễn phí (site tĩnh)
+Đang chạy tại https://simple-pm.pages.dev. Cập nhật bằng lệnh `bun run deploy` (cần `bunx wrangler login` một lần).
+
 - **Cloudflare Pages**: kết nối repo GitHub, build command `bun run build`, output `dist`.
 - **GitHub Pages / Netlify / Vercel**: dùng cùng thiết lập. App dùng hash router và `base: './'`, nên không cần cấu hình rewrite.
 
