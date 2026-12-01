@@ -79,7 +79,7 @@ export function TimerButton({ t, inline }: { t: Task; inline?: boolean }) {
     <span ref={ref} className="relative inline-flex w-[124px] shrink-0 items-center gap-0.5 text-xs font-medium tabular-nums"
       onPointerDown={stop} onClick={stop} onKeyDown={stop}>
       {row}
-      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="absolute top-full right-0 z-50 mt-1 w-64" />}
+      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="absolute top-full right-0 z-50 mt-1 w-80" />}
     </span>
   );
 }
@@ -94,8 +94,8 @@ function ManualTime({ id, onDone, className }: { id: string; onDone: () => void;
       <div className="font-semibold">Thêm thời gian làm việc</div>
       <input type="date" className="input w-full" value={v.day} onChange={x => setV({ ...v, day: x.target.value })} />
       <div className="flex items-center gap-2">
-        <input type="time" className="input flex-1" value={v.from} onChange={x => setV({ ...v, from: x.target.value })} />→
-        <input type="time" className="input flex-1" value={v.to} onChange={x => setV({ ...v, to: x.target.value })} />
+        <input type="time" className="input min-w-0 flex-1" value={v.from} onChange={x => setV({ ...v, from: x.target.value })} />→
+        <input type="time" className="input min-w-0 flex-1" value={v.to} onChange={x => setV({ ...v, to: x.target.value })} />
       </div>
       <div className="flex items-center justify-between">
         <span className={ok ? 'text-zinc-500' : 'text-[#e03e3e]'}>{ok ? fmtDuration(e - s) : 'Giờ kết thúc phải sau giờ bắt đầu'}</span>
