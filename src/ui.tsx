@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { format, isBefore, parseISO, startOfToday } from 'date-fns';
+import { addDays, format, isBefore, parseISO, startOfDay, startOfToday } from 'date-fns';
 import { Calendar, Check, ChevronDown, Clock, Pencil, Timer, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { addLog, COLORS, db, PRIORITIES, saveProject, saveTask, spentIn, STATUSES, toggleTimer, type Project, type Task } from './db';
@@ -40,10 +40,10 @@ export const fmtDuration = (ms: number) => {
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-/** Stopwatch toggle + manual time entry; fixed width so list columns align. Re-renders every second only while running. */
+/** Stopwatch toggle + manual hours entry + per-day breakdown; fixed width so list columns align. Re-renders every second only while running. */
 export function TimerButton({ t, inline }: { t: Task; inline?: boolean }) {
   const [, tick] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'' | 'add' | 'days'>('');
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!t.runningSince) return;
@@ -52,56 +52,95 @@ export function TimerButton({ t, inline }: { t: Task; inline?: boolean }) {
   }, [t.runningSince]);
   useEffect(() => {
     if (!open) return;
-    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen('');
     document.addEventListener('pointerdown', h);
     return () => document.removeEventListener('pointerdown', h);
   }, [open]);
   const ms = spentIn(t);
   const icon = 'rounded p-1 text-ink/55 outline-none hover:bg-ink/[.06]';
+  const toggle = (k: 'add' | 'days') => setOpen(o => o === k ? '' : k);
   const row = (
     <>
       <button type="button" title={t.runningSince ? 'Dừng bấm giờ' : 'Bấm giờ'} onClick={() => toggleTimer(t.id)}
         className={t.runningSince ? 'rounded bg-[#2f80ed] p-1 text-white outline-none' : icon}><Timer size={14} /></button>
-      <button type="button" title="Chọn giờ" onClick={() => setOpen(o => !o)} className={clsx(icon, open && 'bg-ink/[.06] text-ink')}><Clock size={14} /></button>
-      <span className={clsx('pl-1', t.runningSince ? 'text-[#2f80ed]' : 'text-ink/55')}>
-        {t.runningSince ? new Date(Date.now() - t.runningSince).toISOString().slice(11, 19) : ms > 0 ? fmtDuration(ms) : inline && 'Chưa ghi nhận'}
-      </span>
+      <button type="button" title="Nhập số giờ" onClick={() => toggle('add')} className={clsx(icon, open === 'add' && 'bg-ink/[.06] text-ink')}><Clock size={14} /></button>
+      {t.runningSince || ms > 0
+        ? <button type="button" title="Xem giờ theo ngày" onClick={() => toggle('days')}
+            className={clsx('rounded px-1 py-0.5 outline-none hover:bg-ink/[.06]', t.runningSince ? 'text-[#2f80ed]' : 'text-ink/55', open === 'days' && 'bg-ink/[.06]')}>
+            {t.runningSince ? new Date(Date.now() - t.runningSince).toISOString().slice(11, 19) : fmtDuration(ms)}
+          </button>
+        : inline && <span className="pl-1 text-ink/55">Chưa ghi nhận</span>}
     </>
   );
-  // Detail view: form flows below the row instead of floating over neighbouring fields.
+  const panel = (cls: string) => open === 'add' ? <ManualTime id={t.id} onDone={() => setOpen('')} className={cls} />
+    : open === 'days' ? <DayBreakdown t={t} className={cls} /> : null;
+  // Detail view: panel flows below the row instead of floating over neighbouring fields.
   if (inline) return (
     <div ref={ref as never} className="w-full" onPointerDown={stop} onClick={stop} onKeyDown={stop}>
       <div className="flex items-center gap-0.5 text-xs font-medium tabular-nums">{row}</div>
-      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="mt-2 max-w-sm border border-ink/10" />}
+      {panel('mt-2 max-w-xs border border-ink/10')}
     </div>
   );
   return (
     <span ref={ref} className="relative inline-flex w-[124px] shrink-0 items-center gap-0.5 text-xs font-medium tabular-nums"
       onPointerDown={stop} onClick={stop} onKeyDown={stop}>
       {row}
-      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="absolute top-full right-0 z-50 mt-1 w-80" />}
+      {panel('absolute top-full right-0 z-50 mt-1 w-64')}
     </span>
   );
 }
 
+/** Logs hours for a day; stored as a session starting at local midnight. */
 function ManualTime({ id, onDone, className }: { id: string; onDone: () => void; className: string }) {
-  const [v, setV] = useState({ day: format(new Date(), 'yyyy-MM-dd'), from: '08:00', to: '09:00' });
-  const s = new Date(`${v.day}T${v.from}`).getTime(), e = new Date(`${v.day}T${v.to}`).getTime();
-  const ok = e > s;
+  const [day, setDay] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [h, setH] = useState('1');
+  const hours = Number(h);
+  const ok = !!day && hours > 0 && hours <= 24;
   return (
     <form className={clsx('card space-y-2 p-3 text-sm font-normal', className)}
-      onSubmit={async ev => { ev.preventDefault(); if (ok) { await addLog(id, s, e); onDone(); } }}>
+      onSubmit={async ev => {
+        ev.preventDefault();
+        if (!ok) return;
+        const s = new Date(`${day}T00:00`).getTime();
+        await addLog(id, s, s + Math.round(hours * 36e5));
+        onDone();
+      }}>
       <div className="font-semibold">Thêm thời gian làm việc</div>
-      <input type="date" className="input w-full" value={v.day} onChange={x => setV({ ...v, day: x.target.value })} />
+      <input type="date" className="input w-full" value={day} onChange={x => setDay(x.target.value)} />
       <div className="flex items-center gap-2">
-        <input type="time" className="input min-w-0 flex-1" value={v.from} onChange={x => setV({ ...v, from: x.target.value })} />→
-        <input type="time" className="input min-w-0 flex-1" value={v.to} onChange={x => setV({ ...v, to: x.target.value })} />
-      </div>
-      <div className="flex items-center justify-between">
-        <span className={ok ? 'text-zinc-500' : 'text-[#e03e3e]'}>{ok ? fmtDuration(e - s) : 'Giờ kết thúc phải sau giờ bắt đầu'}</span>
+        <input type="number" min={0.25} max={24} step={0.25} className="input min-w-0 flex-1" value={h} onChange={x => setH(x.target.value)} onFocus={x => x.target.select()} autoFocus />
+        <span className="text-zinc-500">giờ</span>
         <button className="btn-primary" disabled={!ok}>Thêm</button>
       </div>
+      {!ok && <div className="text-[#e03e3e]">Số giờ phải lớn hơn 0 và không quá 24</div>}
     </form>
+  );
+}
+
+/** Hours per calendar day, newest first; sessions spanning midnight are split. */
+function DayBreakdown({ t, className }: { t: Task; className: string }) {
+  const now = Date.now();
+  const days = new Set<string>();
+  for (const l of [...t.logs, ...(t.runningSince ? [{ s: t.runningSince, e: now }] : [])])
+    for (let d = startOfDay(l.s); d.getTime() < l.e; d = addDays(d, 1)) days.add(format(d, 'yyyy-MM-dd'));
+  const rows = [...days].sort().reverse().map(d => {
+    const s = parseISO(d).getTime();
+    return [d, spentIn(t, s, addDays(s, 1).getTime(), now)] as const;
+  }).filter(([, ms]) => ms > 0);
+  return (
+    <div className={clsx('card p-3 text-sm font-normal', className)}>
+      <div className="mb-1.5 font-semibold">Thời gian theo ngày</div>
+      <div className="max-h-60 overflow-y-auto">
+        {rows.map(([d, ms]) => (
+          <div key={d} className="flex justify-between border-b border-ink/[.06] py-1 last:border-0">
+            <span>{format(parseISO(d), 'dd/MM/yyyy')}</span><span className="tabular-nums">{fmtDuration(ms)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between border-t border-ink/10 pt-1.5 font-semibold">
+        <span>Tổng</span><span className="tabular-nums">{fmtDuration(spentIn(t, 0, Infinity, now))}</span>
+      </div>
+    </div>
   );
 }
 
