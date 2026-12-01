@@ -22,6 +22,11 @@ function Layout() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [newProject, setNewProject] = useState(false);
+  const allTags = [...new Set(projects.flatMap(p => p.tags))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const [tagPref, setTagPref] = useState(() => localStorage.getItem('gon.projectTag') ?? '');
+  const tag = allTags.includes(tagPref) ? tagPref : '';
+  const pickTag = (g: string) => { setTagPref(g); localStorage.setItem('gon.projectTag', g); };
+  const shown = tag ? projects.filter(p => p.tags.includes(tag)) : projects;
 
   return (
     <div className="flex h-screen">
@@ -38,8 +43,16 @@ function Layout() {
         <div className="mt-4 mb-1 flex items-center justify-between px-2 text-xs font-medium text-ink/45">
           Dự án<button className="rounded p-0.5 hover:bg-ink/10" title="Thêm dự án" onClick={() => setNewProject(true)}><Plus size={14} /></button>
         </div>
+        {allTags.length > 0 && (
+          <div className="mb-1 flex flex-wrap gap-1 px-2">
+            {allTags.map(g => (
+              <button key={g} onClick={() => pickTag(tag === g ? '' : g)}
+                className={clsx('rounded px-1.5 py-0.5 text-xs', tag === g ? 'bg-ink text-white' : 'bg-ink/[.06] text-ink/65 hover:bg-ink/10')}>#{g}</button>
+            ))}
+          </div>
+        )}
         <div className="flex-1 space-y-0.5 overflow-y-auto">
-          {projects.map(p => (
+          {shown.map(p => (
             <NavLink key={p.id} to={`/p/${p.id}`} className={navCls}>
               <span className="mx-[5px] size-2 shrink-0 rounded-full" style={{ background: p.color }} /><span className="truncate">{p.name}</span>
             </NavLink>

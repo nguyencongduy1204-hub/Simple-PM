@@ -43,20 +43,23 @@ export default function Tasks() {
         <Select className="w-48" value={f.sort} onChange={v => set({ sort: v })}
           options={[{ value: 'due', label: 'Sắp xếp: Hạn chót' }, { value: 'priority', label: 'Sắp xếp: Ưu tiên' }, { value: 'created', label: 'Sắp xếp: Mới tạo' }]} />
       </div>
-      <div className="card divide-y divide-zinc-100 overflow-hidden">
+      <div className="card divide-y divide-zinc-100">
         {rows.map(t => (
           <div key={t.id} className="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-zinc-50" onClick={() => setDraft(t)}>
             <input type="checkbox" className="size-[18px] accent-zinc-900" checked={t.status === 'done'} onClick={e => e.stopPropagation()}
               onChange={e => saveTask({ ...t, status: e.target.checked ? 'done' : 'todo' })} />
-            <span className={`flex-1 truncate font-medium ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
-            {t.tags.map(g => <span key={g} className="text-sm text-zinc-500">#{g}</span>)}
-            <span className="flex w-40 items-center gap-2 truncate text-sm text-zinc-500">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: pMap.get(t.projectId)?.color }} />{pMap.get(t.projectId)?.name}
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className={`truncate font-medium ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
+              {t.tags.map(g => <span key={g} className="shrink-0 text-sm text-zinc-500">#{g}</span>)}
             </span>
-            <span className="w-24"><StatusBadge s={t.status} /></span><TimerButton t={t} />
-            <span className="w-24"><PriorityBadge p={t.priority} /></span>
-            <span className="w-14"><DueBadge t={t} /></span>
-            <span className="w-6">{t.assignee && <Avatar name={t.assignee} />}</span>
+            <span className="flex w-44 shrink-0 items-center gap-2 text-sm text-zinc-500">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: pMap.get(t.projectId)?.color }} /><span className="truncate">{pMap.get(t.projectId)?.name}</span>
+            </span>
+            <span className="w-24 shrink-0"><StatusBadge s={t.status} /></span>
+            <TimerButton t={t} />
+            <span className="w-24 shrink-0"><PriorityBadge p={t.priority} /></span>
+            <span className="w-14 shrink-0"><DueBadge t={t} /></span>
+            <span className="w-6 shrink-0">{t.assignee && <Avatar name={t.assignee} />}</span>
           </div>
         ))}
         {!rows.length && <p className="p-8 text-center text-sm text-zinc-400">Không có task nào.</p>}

@@ -43,6 +43,13 @@ export const toggleTimer = (id: string) =>
     if (!running.some(t => t.id === id)) await db.tasks.update(id, { runningSince: now, ...(await db.tasks.get(id))?.status === 'todo' && { status: 'doing' as Status } });
   });
 
+/** Appends a manually entered work session. */
+export const addLog = (id: string, s: number, e: number) =>
+  db.transaction('rw', db.tasks, async () => {
+    const t = await db.tasks.get(id);
+    if (t && e > s) await db.tasks.update(id, { logs: [...t.logs, { s, e }] });
+  });
+
 /** Milliseconds spent on a task within [from, to), including the live session. */
 export const spentIn = (t: Task, from = 0, to = Infinity, now = Date.now()) =>
   [...t.logs, ...(t.runningSince ? [{ s: t.runningSince, e: now }] : [])]

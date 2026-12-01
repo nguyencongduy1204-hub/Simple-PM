@@ -148,7 +148,7 @@ export default function Board() {
                   {ts.map(t => (
                     <div key={t.id} onClick={() => open(t)} className="flex cursor-pointer items-center gap-3 px-2 py-1.5 hover:bg-ink/[.03]">
                       <span className={`flex-1 truncate ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
-                      <StatusBadge s={t.status} /><TimerButton t={t} /><PriorityBadge p={t.priority} /><span className="w-12"><DueBadge t={t} /></span>
+                      <span className="w-24 shrink-0"><StatusBadge s={t.status} /></span><TimerButton t={t} /><span className="w-24 shrink-0"><PriorityBadge p={t.priority} /></span><span className="w-14 shrink-0"><DueBadge t={t} /></span>
                       <span className="w-6">{t.assignee && <Avatar name={t.assignee} />}</span>
                     </div>
                   ))}
