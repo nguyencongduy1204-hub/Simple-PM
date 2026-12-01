@@ -1,10 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 
 export type Status = 'todo' | 'doing' | 'done';
-export const STATUSES: { id: Status; label: string }[] = [
-  { id: 'todo', label: 'Cần làm' },
-  { id: 'doing', label: 'Đang làm' },
-  { id: 'done', label: 'Hoàn thành' },
+export const STATUSES: { id: Status; label: string; color: string }[] = [
+  { id: 'todo', label: 'Chưa làm', color: '#e03e3e' },
+  { id: 'doing', label: 'Đang làm', color: '#2f80ed' },
+  { id: 'done', label: 'Đã xong', color: '#0f9d58' },
 ];
 export const PRIORITIES = ['Thấp', 'Trung bình', 'Cao', 'Khẩn cấp'];
 export const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#64748b'];
@@ -17,6 +17,7 @@ export interface Task {
   id: string; projectId: string; title: string; notes: string;
   status: Status; priority: number; due: string; tags: string[];
   assignee: string; order: number; createdAt: number; doneAt?: number;
+  logs: { s: number; e: number }[]; runningSince?: number;
 }
 export interface Note { id: string; title: string; content: string; updatedAt: number }
 
@@ -30,6 +31,22 @@ db.version(2).stores({ notes: 'id, updatedAt' }).upgrade(async tx => {
   await tx.table('projects').toCollection().modify(p => Object.assign(p, { members: p.members ?? [], tags: p.tags ?? [], start: p.start ?? '', end: p.end ?? '' }));
   await tx.table('tasks').toCollection().modify(t => { t.assignee ??= ''; });
 });
+db.version(3).stores({}).upgrade(tx => tx.table('tasks').toCollection().modify(t => { t.logs ??= []; }));
+
+/** Starts the task's timer (stopping any other running timer) or stops it, appending the session to `logs`. */
+export const toggleTimer = (id: string) =>
+  db.transaction('rw', db.tasks, async () => {
+    const now = Date.now();
+    const stop = (t: Task) => db.tasks.update(t.id, { logs: [...t.logs, { s: t.runningSince!, e: now }], runningSince: undefined });
+    const running = await db.tasks.filter(t => !!t.runningSince).toArray();
+    await Promise.all(running.map(stop));
+    if (!running.some(t => t.id === id)) await db.tasks.update(id, { runningSince: now, ...(await db.tasks.get(id))?.status === 'todo' && { status: 'doing' as Status } });
+  });
+
+/** Milliseconds spent on a task within [from, to), including the live session. */
+export const spentIn = (t: Task, from = 0, to = Infinity, now = Date.now()) =>
+  [...t.logs, ...(t.runningSince ? [{ s: t.runningSince, e: now }] : [])]
+    .reduce((sum, l) => sum + Math.max(0, Math.min(l.e, to) - Math.max(l.s, from)), 0);
 
 export const uid = () => crypto.randomUUID();
 
@@ -54,7 +71,7 @@ export const saveTask = async (t: Partial<Task> & { projectId: string; title: st
   }
   const id = uid();
   await db.tasks.add({
-    notes: '', status: 'todo', priority: 1, due: '', tags: [], assignee: '', ...t,
+    notes: '', status: 'todo', priority: 1, due: '', tags: [], assignee: '', logs: [], ...t,
     id, order: Date.now(), createdAt: Date.now(),
     doneAt: t.status === 'done' ? Date.now() : undefined,
   });
@@ -76,7 +93,7 @@ export async function importJSON(file: File) {
   await db.transaction('rw', db.projects, db.tasks, db.notes, async () => {
     await Promise.all([db.projects.clear(), db.tasks.clear(), db.notes.clear()]);
     await db.projects.bulkAdd(data.projects.map((p: Partial<Project>) => ({ members: [], tags: [], start: '', end: '', ...p })));
-    await db.tasks.bulkAdd(data.tasks.map((t: Partial<Task>) => ({ assignee: '', ...t })));
+    await db.tasks.bulkAdd(data.tasks.map((t: Partial<Task>) => ({ assignee: '', logs: [], ...t })));
     await db.notes.bulkAdd(data.notes ?? []);
   });
 }

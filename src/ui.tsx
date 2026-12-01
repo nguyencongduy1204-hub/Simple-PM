@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format, isBefore, parseISO, startOfToday } from 'date-fns';
-import { Calendar, Check, ChevronDown, Pencil, Trash2, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Clock, Pencil, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
-import { COLORS, db, PRIORITIES, saveProject, saveTask, STATUSES, type Project, type Task } from './db';
+import { COLORS, db, PRIORITIES, saveProject, saveTask, spentIn, STATUSES, toggleTimer, type Project, type Task } from './db';
 
 export const useProjects = () => useLiveQuery(() => db.projects.orderBy('createdAt').toArray(), []) ?? [];
 export const useTasks = () => useLiveQuery(() => db.tasks.orderBy('order').toArray(), []) ?? [];
@@ -27,6 +27,36 @@ export const Avatar = ({ name }: { name: string }) => (
     {name.split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase()}
   </span>
 );
+
+export const StatusBadge = ({ s }: { s: Task['status'] }) => {
+  const st = STATUSES.find(x => x.id === s)!;
+  return <span className="rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap" style={{ color: st.color, background: st.color + '1a' }}>{st.label}</span>;
+};
+
+export const fmtDuration = (ms: number) => {
+  const m = Math.floor(ms / 60000);
+  return ms > 0 && m < 1 ? "<1p" : m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${String(m % 60).padStart(2, '0')}`;
+};
+
+/** Clock toggle; re-renders every second only while this task's timer runs. */
+export function TimerButton({ t }: { t: Task }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!t.runningSince) return;
+    const i = setInterval(() => tick(x => x + 1), 1000);
+    return () => clearInterval(i);
+  }, [t.runningSince]);
+  const ms = spentIn(t);
+  return (
+    <button type="button" title={t.runningSince ? 'Dừng ghi nhận thời gian' : 'Bắt đầu ghi nhận thời gian'}
+      onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleTimer(t.id); }}
+      className={clsx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        t.runningSince ? 'bg-[#2f80ed] text-white' : 'text-ink/55 hover:bg-ink/[.06]')}>
+      <Clock size={13} />
+      {t.runningSince ? new Date(Date.now() - t.runningSince).toISOString().slice(11, 19) : ms > 0 && fmtDuration(ms)}
+    </button>
+  );
+}
 
 export interface Option<T> { value: T; label: ReactNode }
 
@@ -117,12 +147,15 @@ export function TaskModal({ draft, onClose }: { draft: Draft; onClose: () => voi
   const [t, setT] = useState<Draft>({ priority: 1, status: 'todo', due: '', notes: '', tags: [], assignee: '', ...draft });
   const set = (p: Draft) => setT(s => ({ ...s, ...p }));
   const [editing, setEditing] = useState(!draft.id);
+  const live = useLiveQuery(() => draft.id ? db.tasks.get(draft.id) : undefined, [draft.id]);
   const projectId = t.projectId || projects[0]?.id;
   const members = projects.find(p => p.id === projectId)?.members ?? [];
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!t.title?.trim() || !projectId) return;
-    await saveTask({ ...t, projectId, title: t.title.trim() });
+    // Timer fields are owned by toggleTimer; never write back the form's stale snapshot.
+    const { logs: _l, runningSince: _r, ...rest } = t;
+    await saveTask({ ...rest, projectId, title: t.title.trim() });
     if (t.id) setEditing(false); else onClose();
   };
   if (!projects.length) return <Modal title="Task mới" onClose={onClose}><p className="text-zinc-500">Hãy tạo dự án trước.</p></Modal>;
@@ -131,7 +164,8 @@ export function TaskModal({ draft, onClose }: { draft: Draft; onClose: () => voi
     const rows: [string, ReactNode][] = [
       ['Dự án', <span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: project?.color }} />{project?.name}</span>],
       ['Người phụ trách', t.assignee ? <span className="flex items-center gap-2"><Avatar name={t.assignee} />{t.assignee}</span> : <span className="text-zinc-400">Chưa giao</span>],
-      ['Trạng thái', STATUSES.find(s => s.id === t.status)?.label],
+      ['Trạng thái', <StatusBadge s={live?.status ?? t.status!} />],
+      ['Thời gian xử lý', live && <span className="flex items-center gap-2"><TimerButton t={live} />{!spentIn(live) && !live.runningSince && <span className="text-zinc-400">Bấm đồng hồ để bắt đầu</span>}</span>],
       ['Ưu tiên', <PriorityBadge p={t.priority!} />],
       ['Hạn chót', t.due ? format(parseISO(t.due), 'dd/MM/yyyy') : <span className="text-zinc-400">Không có</span>],
       ['Nhãn', t.tags?.length ? t.tags.map(g => `#${g}`).join('  ') : <span className="text-zinc-400">Không có</span>],

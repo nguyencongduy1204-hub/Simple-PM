@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { PRIORITIES, saveTask, STATUSES, type Task } from '../db';
-import { Avatar, DueBadge, PriorityBadge, Select, useProjects, useTasks, type Draft } from '../ui';
+import { Avatar, DueBadge, PriorityBadge, Select, StatusBadge, TimerButton, useProjects, useTasks, type Draft } from '../ui';
 
 const SORTS: Record<string, (a: Task, b: Task) => number> = {
   due: (a, b) => (a.due || '9999').localeCompare(b.due || '9999'),
@@ -27,7 +27,7 @@ export default function Tasks() {
   ).sort(SORTS[f.sort]);
 
   return (
-    <div className="mx-auto max-w-6xl p-8">
+    <div className="p-8">
       <h1 className="mb-6 text-2xl font-bold">Tất cả task</h1>
       <div className="mb-5 flex flex-wrap gap-2.5">
         <div className="relative min-w-60 flex-1">
@@ -53,7 +53,7 @@ export default function Tasks() {
             <span className="flex w-40 items-center gap-2 truncate text-sm text-zinc-500">
               <span className="size-2.5 shrink-0 rounded-full" style={{ background: pMap.get(t.projectId)?.color }} />{pMap.get(t.projectId)?.name}
             </span>
-            <span className="w-24 text-sm text-zinc-500">{STATUSES.find(s => s.id === t.status)?.label}</span>
+            <span className="w-24"><StatusBadge s={t.status} /></span><TimerButton t={t} />
             <span className="w-24"><PriorityBadge p={t.priority} /></span>
             <span className="w-14"><DueBadge t={t} /></span>
             <span className="w-6">{t.assignee && <Avatar name={t.assignee} />}</span>

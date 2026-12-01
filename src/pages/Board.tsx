@@ -7,7 +7,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { db, deleteProject, PRIORITIES, saveTask, STATUSES, type Status, type Task } from '../db';
-import { Avatar, DueBadge, isOverdue, PriorityBadge, ProjectModal, Select, type Draft } from '../ui';
+import { Avatar, DueBadge, isOverdue, PriorityBadge, ProjectModal, Select, StatusBadge, TimerButton, type Draft } from '../ui';
 
 const BUCKETS = ['Quá hạn', 'Hôm nay', '7 ngày tới', 'Sau đó', 'Không có hạn'];
 // Groups a task by its due date relative to today (done tasks are never "Quá hạn").
@@ -22,10 +22,13 @@ function Card({ t, onOpen, overlay }: { t: Task; onOpen?: () => void; overlay?: 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: t.id, data: { status: t.status } });
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`card cursor-grab p-3.5 ${isDragging && !overlay ? 'opacity-40' : ''} ${overlay ? 'shadow-lg' : ''}`}>
-      <div className={`font-medium ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      className={`card cursor-grab border-l-[3px] p-3 ${isDragging && !overlay ? 'opacity-40' : ''} ${overlay ? 'shadow-lg' : ''}`}
+      style={{ transform: CSS.Transform.toString(transform), transition, borderLeftColor: STATUSES.find(s => s.id === t.status)!.color }}>
+      <div className="flex items-start gap-2">
+        <div className={`flex-1 font-medium ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</div>
+        <TimerButton t={t} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <PriorityBadge p={t.priority} /><DueBadge t={t} />
         {t.tags.map(g => <span key={g} className="text-xs font-medium text-zinc-500">#{g}</span>)}
         {t.assignee && <span className="ml-auto"><Avatar name={t.assignee} /></span>}
@@ -37,9 +40,9 @@ function Card({ t, onOpen, overlay }: { t: Task; onOpen?: () => void; overlay?: 
 function Column({ status, label, tasks, open }: { status: Status; label: string; tasks: Task[]; open: (d: Draft) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { status } });
   return (
-    <div ref={setNodeRef} className={`flex w-80 shrink-0 flex-col rounded-lg bg-ink/[.03] p-2.5 ${isOver ? 'ring-2 ring-ink/30' : ''}`}>
-      <div className="flex items-center justify-between px-2 py-1.5 font-bold">
-        <span>{label} <span className="ml-1 text-zinc-400">{tasks.length}</span></span>
+    <div ref={setNodeRef} className={`flex min-w-72 flex-1 flex-col rounded-lg bg-ink/[.03] p-2.5 ${isOver ? 'ring-2 ring-ink/30' : ''}`}>
+      <div className="flex items-center justify-between px-2 py-1.5 font-semibold">
+        <span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: STATUSES.find(s => s.id === status)!.color }} />{label} <span className="text-zinc-400">{tasks.length}</span></span>
         <button className="btn-ghost !p-1" onClick={() => open({ status })}><Plus size={16} /></button>
       </div>
       <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
@@ -145,7 +148,7 @@ export default function Board() {
                   {ts.map(t => (
                     <div key={t.id} onClick={() => open(t)} className="flex cursor-pointer items-center gap-3 px-2 py-1.5 hover:bg-ink/[.03]">
                       <span className={`flex-1 truncate ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
-                      <PriorityBadge p={t.priority} /><span className="w-12"><DueBadge t={t} /></span>
+                      <StatusBadge s={t.status} /><TimerButton t={t} /><PriorityBadge p={t.priority} /><span className="w-12"><DueBadge t={t} /></span>
                       <span className="w-6">{t.assignee && <Avatar name={t.assignee} />}</span>
                     </div>
                   ))}

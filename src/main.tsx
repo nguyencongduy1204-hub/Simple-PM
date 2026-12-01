@@ -25,9 +25,8 @@ function Layout() {
 
   return (
     <div className="flex h-screen">
-      {/* Collapsed rail by default; hovering expands the panel over the content. */}
-      <div className="relative w-12 shrink-0">
-      <aside className="absolute inset-y-0 left-0 z-30 flex w-12 flex-col gap-0.5 overflow-hidden border-r border-ink/10 bg-[#f7f7f5] p-2 whitespace-nowrap hover:w-60 hover:shadow-lg">
+      <div className="w-60 shrink-0">
+      <aside className="flex h-full flex-col gap-0.5 border-r border-ink/10 bg-[#f7f7f5] p-2">
         <div className="mb-3 flex items-center gap-2.5 px-1 font-semibold">
           <span className="grid size-6 shrink-0 place-items-center rounded bg-ink text-xs text-white">G</span>Gọn
         </div>
