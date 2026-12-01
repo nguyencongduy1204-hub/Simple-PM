@@ -1,26 +1,95 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format, isBefore, parseISO, startOfToday } from 'date-fns';
-import { Calendar, Trash2, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
-import { db, PRIORITIES, saveTask, STATUSES, type Task } from './db';
+import { COLORS, db, PRIORITIES, saveProject, saveTask, STATUSES, type Project, type Task } from './db';
 
 export const useProjects = () => useLiveQuery(() => db.projects.orderBy('createdAt').toArray(), []) ?? [];
 export const useTasks = () => useLiveQuery(() => db.tasks.orderBy('order').toArray(), []) ?? [];
 
-const PRIO_CLS = ['bg-zinc-100 text-zinc-600', 'bg-sky-50 text-sky-700', 'bg-amber-50 text-amber-700', 'bg-red-50 text-red-700'];
+const PRIO_CLS = ['bg-zinc-100 text-zinc-600', 'bg-sky-100 text-sky-700', 'bg-amber-100 text-amber-800', 'bg-rose-100 text-rose-700'];
 export const PriorityBadge = ({ p }: { p: number }) => (
-  <span className={clsx('rounded-md px-1.5 py-0.5 text-[11px] font-medium', PRIO_CLS[p])}>{PRIORITIES[p]}</span>
+  <span className={clsx('rounded-full px-2 py-0.5 text-xs font-semibold', PRIO_CLS[p])}>{PRIORITIES[p]}</span>
 );
 
 export const isOverdue = (t: Task) => !!t.due && t.status !== 'done' && isBefore(parseISO(t.due), startOfToday());
 
 export const DueBadge = ({ t }: { t: Task }) =>
   t.due ? (
-    <span className={clsx('inline-flex items-center gap-1 text-[11px]', isOverdue(t) ? 'text-red-600 font-medium' : 'text-zinc-500')}>
-      <Calendar size={12} />{format(parseISO(t.due), 'dd/MM')}
+    <span className={clsx('inline-flex items-center gap-1 text-xs', isOverdue(t) ? 'font-semibold text-rose-600' : 'text-zinc-500')}>
+      <Calendar size={13} />{format(parseISO(t.due), 'dd/MM')}
     </span>
   ) : null;
+
+export const Avatar = ({ name }: { name: string }) => (
+  <span title={name} className="grid size-6 shrink-0 place-items-center rounded-full bg-zinc-900 text-[10px] font-semibold text-white">
+    {name.split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase()}
+  </span>
+);
+
+export interface Option<T> { value: T; label: ReactNode }
+
+export function Select<T extends string | number>({ value, options, onChange, placeholder, className }:
+  { value: T; options: Option<T>[]; onChange: (v: T) => void; placeholder?: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const cur = options.find(o => o.value === value);
+  return (
+    <div ref={ref} className={clsx('relative', className)}>
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className={clsx('input flex items-center justify-between gap-2 text-left', open && 'border-indigo-400 ring-4 ring-indigo-100')}>
+        <span className={clsx('truncate', !cur && 'text-zinc-400')}>{cur?.label ?? placeholder}</span>
+        <ChevronDown size={16} className={clsx('shrink-0 text-zinc-400 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="pop absolute z-50 mt-1.5 max-h-72 min-w-full overflow-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-xl shadow-zinc-900/10">
+          {options.map(o => (
+            <button type="button" key={String(o.value)} onClick={() => { onChange(o.value); setOpen(false); }}
+              className={clsx('flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-left whitespace-nowrap hover:bg-zinc-100',
+                o.value === value && 'bg-indigo-50 font-semibold text-indigo-700')}>
+              {o.label}{o.value === value && <Check size={16} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ChipInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  const [text, setText] = useState('');
+  const add = () => {
+    const v = text.trim();
+    if (v && !value.includes(v)) onChange([...value, v]);
+    setText('');
+  };
+  return (
+    <div className="input flex min-h-11 flex-wrap items-center gap-1.5">
+      {value.map(v => (
+        <span key={v} className="inline-flex items-center gap-1 rounded-full bg-zinc-900 py-0.5 pr-1.5 pl-2.5 text-sm text-white">
+          {v}<button type="button" className="rounded-full p-0.5 hover:bg-white/20" onClick={() => onChange(value.filter(x => x !== v))}><X size={12} /></button>
+        </span>
+      ))}
+      <input className="min-w-28 flex-1 bg-transparent outline-none" value={text} placeholder={value.length ? '' : placeholder}
+        onChange={e => setText(e.target.value)} onBlur={add}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); }
+          else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1));
+        }} />
+    </div>
+  );
+}
+
+export const Field = ({ label, children, className }: { label: string; children: ReactNode; className?: string }) => (
+  <label className={clsx('block', className)}><span className="mb-1.5 block text-sm font-medium text-zinc-600">{label}</span>{children}</label>
+);
 
 export function Modal({ onClose, children, title }: { onClose: () => void; children: ReactNode; title: string }) {
   useEffect(() => {
@@ -29,11 +98,11 @@ export function Modal({ onClose, children, title }: { onClose: () => void; child
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-900/30 p-4 pt-[10vh] backdrop-blur-sm" onMouseDown={onClose}>
-      <div className="card w-full max-w-lg p-5 shadow-xl" onMouseDown={e => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-semibold">{title}</h2>
-          <button className="btn-ghost !p-1" onClick={onClose}><X size={18} /></button>
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-zinc-950/40 p-4 pt-[8vh] backdrop-blur-sm" onMouseDown={onClose}>
+      <div className="pop card w-full max-w-xl p-6 shadow-2xl" onMouseDown={e => e.stopPropagation()}>
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+          <button type="button" className="btn-ghost !p-1.5" onClick={onClose}><X size={20} /></button>
         </div>
         {children}
       </div>
@@ -45,36 +114,70 @@ export type Draft = Partial<Task> & { projectId?: string };
 
 export function TaskModal({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const projects = useProjects();
-  const [t, setT] = useState<Draft>({ priority: 1, status: 'todo', due: '', notes: '', tags: [], ...draft });
+  const [t, setT] = useState<Draft>({ priority: 1, status: 'todo', due: '', notes: '', tags: [], assignee: '', ...draft });
   const set = (p: Draft) => setT(s => ({ ...s, ...p }));
   const projectId = t.projectId || projects[0]?.id;
-  const submit = async (e: React.FormEvent) => {
+  const members = projects.find(p => p.id === projectId)?.members ?? [];
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!t.title?.trim() || !projectId) return;
     await saveTask({ ...t, projectId, title: t.title.trim() });
     onClose();
   };
-  if (!projects.length) return <Modal title="Task" onClose={onClose}><p className="text-sm text-zinc-500">Hãy tạo dự án trước.</p></Modal>;
+  if (!projects.length) return <Modal title="Task mới" onClose={onClose}><p className="text-zinc-500">Hãy tạo dự án trước.</p></Modal>;
   return (
     <Modal title={t.id ? 'Sửa task' : 'Task mới'} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <input autoFocus className="input !text-base font-medium" placeholder="Tên task" value={t.title ?? ''} onChange={e => set({ title: e.target.value })} />
-        <textarea className="input min-h-20" placeholder="Ghi chú" value={t.notes} onChange={e => set({ notes: e.target.value })} />
-        <div className="grid grid-cols-2 gap-3 text-xs text-zinc-500">
-          <label>Dự án<select className="input mt-1" value={projectId} onChange={e => set({ projectId: e.target.value })}>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-          <label>Trạng thái<select className="input mt-1" value={t.status} onChange={e => set({ status: e.target.value as Task['status'] })}>
-            {STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-          <label>Ưu tiên<select className="input mt-1" value={t.priority} onChange={e => set({ priority: +e.target.value })}>
-            {PRIORITIES.map((p, i) => <option key={i} value={i}>{p}</option>)}</select></label>
-          <label>Hạn chót<input type="date" className="input mt-1" value={t.due} onChange={e => set({ due: e.target.value })} /></label>
-          <label className="col-span-2">Nhãn (phân tách bằng dấu phẩy)<input className="input mt-1" value={t.tags?.join(', ')}
-            onChange={e => set({ tags: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} /></label>
+      <form onSubmit={submit} className="space-y-4">
+        <input autoFocus className="input !text-lg font-semibold" placeholder="Tên task" value={t.title ?? ''} onChange={e => set({ title: e.target.value })} />
+        <textarea className="input min-h-20" placeholder="Mô tả" value={t.notes} onChange={e => set({ notes: e.target.value })} />
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Dự án"><Select value={projectId ?? ''} onChange={v => set({ projectId: v, assignee: '' })}
+            options={projects.map(p => ({ value: p.id, label: p.name }))} /></Field>
+          <Field label="Người phụ trách"><Select value={members.includes(t.assignee ?? '') ? t.assignee! : ''} onChange={v => set({ assignee: v })}
+            options={[{ value: '', label: members.length ? 'Chưa giao' : 'Dự án chưa có thành viên' }, ...members.map(m => ({ value: m, label: m }))]} /></Field>
+          <Field label="Trạng thái"><Select value={t.status!} onChange={v => set({ status: v })} options={STATUSES.map(s => ({ value: s.id, label: s.label }))} /></Field>
+          <Field label="Ưu tiên"><Select value={t.priority!} onChange={v => set({ priority: v })} options={PRIORITIES.map((p, i) => ({ value: i, label: p }))} /></Field>
+          <Field label="Hạn chót"><input type="date" className="input" value={t.due} onChange={e => set({ due: e.target.value })} /></Field>
+          <Field label="Nhãn"><ChipInput value={t.tags ?? []} onChange={tags => set({ tags })} placeholder="Gõ rồi Enter" /></Field>
         </div>
         <div className="flex justify-between pt-2">
-          {t.id ? <button type="button" className="btn-ghost !text-red-600" onClick={async () => { await db.tasks.delete(t.id!); onClose(); }}><Trash2 size={16} />Xóa</button> : <span />}
-          <button className="btn-primary">Lưu</button>
+          {t.id ? <button type="button" className="btn-ghost !text-rose-600" onClick={async () => { await db.tasks.delete(t.id!); onClose(); }}><Trash2 size={18} />Xóa</button> : <span />}
+          <button className="btn-primary">Lưu task</button>
         </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function ProjectModal({ project, onClose, onSaved }: { project?: Project; onClose: () => void; onSaved?: (id: string) => void }) {
+  const [p, setP] = useState(project ?? { name: '', color: COLORS[0], members: [] as string[], tags: [] as string[], start: format(new Date(), 'yyyy-MM-dd'), end: '' });
+  const set = (x: Partial<Project>) => setP(s => ({ ...s, ...x }));
+  const invalidRange = !!p.start && !!p.end && p.end < p.start;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!p.name.trim() || invalidRange) return;
+    const id = await saveProject({ ...p, name: p.name.trim() });
+    onSaved?.(id);
+    onClose();
+  };
+  return (
+    <Modal title={project ? 'Sửa dự án' : 'Dự án mới'} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Tên dự án"><input autoFocus required className="input !text-lg font-semibold" value={p.name} onChange={e => set({ name: e.target.value })} /></Field>
+        <Field label="Màu nhận diện">
+          <div className="flex gap-2">
+            {COLORS.map(c => <button type="button" key={c} onClick={() => set({ color: c })} style={{ background: c }}
+              className={clsx('size-7 rounded-full transition-transform hover:scale-110', c === p.color && 'ring-2 ring-zinc-900 ring-offset-2')} />)}
+          </div>
+        </Field>
+        <Field label="Thành viên dự án"><ChipInput value={p.members} onChange={members => set({ members })} placeholder="Nhập tên rồi Enter" /></Field>
+        <Field label="Tag"><ChipInput value={p.tags} onChange={tags => set({ tags })} placeholder="Nhập tag rồi Enter" /></Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Ngày bắt đầu"><input type="date" className="input" value={p.start} onChange={e => set({ start: e.target.value })} /></Field>
+          <Field label="Ngày kết thúc dự kiến"><input type="date" className={clsx('input', invalidRange && '!border-rose-400')} value={p.end} onChange={e => set({ end: e.target.value })} /></Field>
+        </div>
+        {invalidRange && <p className="text-sm text-rose-600">Ngày kết thúc phải sau ngày bắt đầu.</p>}
+        <div className="flex justify-end pt-2"><button className="btn-primary">{project ? 'Lưu thay đổi' : 'Tạo dự án'}</button></div>
       </form>
     </Modal>
   );

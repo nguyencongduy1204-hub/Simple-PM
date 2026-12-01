@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { PRIORITIES, saveTask, STATUSES, type Task } from '../db';
-import { DueBadge, PriorityBadge, useProjects, useTasks, type Draft } from '../ui';
+import { Avatar, DueBadge, PriorityBadge, Select, useProjects, useTasks, type Draft } from '../ui';
 
 const SORTS: Record<string, (a: Task, b: Task) => number> = {
   due: (a, b) => (a.due || '9999').localeCompare(b.due || '9999'),
@@ -27,35 +27,36 @@ export default function Tasks() {
   ).sort(SORTS[f.sort]);
 
   return (
-    <div className="mx-auto max-w-5xl p-6">
-      <h1 className="mb-5 text-xl font-semibold">Tất cả task</h1>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-56 flex-1">
-          <Search size={16} className="absolute top-2 left-2.5 text-zinc-400" />
-          <input className="input !pl-8" placeholder="Tìm theo tên hoặc nhãn…" value={f.q} onChange={e => set({ q: e.target.value })} />
+    <div className="mx-auto max-w-6xl p-8">
+      <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Tất cả task</h1>
+      <div className="mb-5 flex flex-wrap gap-2.5">
+        <div className="relative min-w-60 flex-1">
+          <Search size={18} className="absolute top-2.5 left-3 text-zinc-400" />
+          <input className="input !pl-10" placeholder="Tìm theo tên hoặc nhãn…" value={f.q} onChange={e => set({ q: e.target.value })} />
         </div>
-        <select className="input !w-auto" value={f.project} onChange={e => set({ project: e.target.value })}>
-          <option value="">Mọi dự án</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <select className="input !w-auto" value={f.status} onChange={e => set({ status: e.target.value })}>
-          <option value="">Mọi trạng thái</option>{STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
-        <select className="input !w-auto" value={f.priority} onChange={e => set({ priority: e.target.value })}>
-          <option value="">Mọi ưu tiên</option>{PRIORITIES.map((p, i) => <option key={i} value={i}>{p}</option>)}</select>
-        <select className="input !w-auto" value={f.sort} onChange={e => set({ sort: e.target.value })}>
-          <option value="due">Sắp xếp: Hạn chót</option><option value="priority">Sắp xếp: Ưu tiên</option><option value="created">Sắp xếp: Mới tạo</option></select>
+        <Select className="w-44" value={f.project} onChange={v => set({ project: v })}
+          options={[{ value: '', label: 'Mọi dự án' }, ...projects.map(p => ({ value: p.id, label: p.name }))]} />
+        <Select className="w-40" value={f.status} onChange={v => set({ status: v })}
+          options={[{ value: '', label: 'Mọi trạng thái' }, ...STATUSES.map(s => ({ value: s.id as string, label: s.label }))]} />
+        <Select className="w-40" value={f.priority} onChange={v => set({ priority: v })}
+          options={[{ value: '', label: 'Mọi ưu tiên' }, ...PRIORITIES.map((p, i) => ({ value: String(i), label: p }))]} />
+        <Select className="w-48" value={f.sort} onChange={v => set({ sort: v })}
+          options={[{ value: 'due', label: 'Sắp xếp: Hạn chót' }, { value: 'priority', label: 'Sắp xếp: Ưu tiên' }, { value: 'created', label: 'Sắp xếp: Mới tạo' }]} />
       </div>
-      <div className="card divide-y divide-zinc-100">
+      <div className="card divide-y divide-zinc-100 overflow-hidden">
         {rows.map(t => (
-          <div key={t.id} className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-zinc-50" onClick={() => setDraft(t)}>
-            <input type="checkbox" className="size-4 accent-indigo-600" checked={t.status === 'done'} onClick={e => e.stopPropagation()}
+          <div key={t.id} className="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-zinc-50" onClick={() => setDraft(t)}>
+            <input type="checkbox" className="size-[18px] accent-zinc-900" checked={t.status === 'done'} onClick={e => e.stopPropagation()}
               onChange={e => saveTask({ ...t, status: e.target.checked ? 'done' : 'todo' })} />
-            <span className={`flex-1 truncate ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
-            {t.tags.map(g => <span key={g} className="text-xs text-indigo-600">#{g}</span>)}
-            <span className="flex w-32 items-center gap-1.5 truncate text-xs text-zinc-500">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: pMap.get(t.projectId)?.color }} />{pMap.get(t.projectId)?.name}
+            <span className={`flex-1 truncate font-medium ${t.status === 'done' ? 'text-zinc-400 line-through' : ''}`}>{t.title}</span>
+            {t.tags.map(g => <span key={g} className="text-sm text-zinc-500">#{g}</span>)}
+            <span className="flex w-40 items-center gap-2 truncate text-sm text-zinc-500">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: pMap.get(t.projectId)?.color }} />{pMap.get(t.projectId)?.name}
             </span>
-            <span className="w-20 text-xs text-zinc-500">{STATUSES.find(s => s.id === t.status)?.label}</span>
-            <span className="w-20"><PriorityBadge p={t.priority} /></span>
-            <span className="w-12"><DueBadge t={t} /></span>
+            <span className="w-24 text-sm text-zinc-500">{STATUSES.find(s => s.id === t.status)?.label}</span>
+            <span className="w-24"><PriorityBadge p={t.priority} /></span>
+            <span className="w-14"><DueBadge t={t} /></span>
+            <span className="w-6">{t.assignee && <Avatar name={t.assignee} />}</span>
           </div>
         ))}
         {!rows.length && <p className="p-8 text-center text-sm text-zinc-400">Không có task nào.</p>}

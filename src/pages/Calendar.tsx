@@ -14,7 +14,7 @@ export default function CalendarPage() {
   return (
     <div className="flex h-full flex-col p-6">
       <header className="mb-4 flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold">Tháng {format(month, 'MM/yyyy')}</h1>
+        <h1 className="flex-1 text-3xl font-extrabold tracking-tight">Tháng {format(month, 'MM/yyyy')}</h1>
         <button className="btn-ghost" onClick={() => setMonth(startOfMonth(new Date()))}>Hôm nay</button>
         <button className="btn-ghost !p-1.5" onClick={() => setMonth(m => addMonths(m, -1))}><ChevronLeft size={18} /></button>
         <button className="btn-ghost !p-1.5" onClick={() => setMonth(m => addMonths(m, 1))}><ChevronRight size={18} /></button>
