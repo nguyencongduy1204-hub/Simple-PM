@@ -41,7 +41,7 @@ export const fmtDuration = (ms: number) => {
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 /** Stopwatch toggle + manual time entry; fixed width so list columns align. Re-renders every second only while running. */
-export function TimerButton({ t }: { t: Task }) {
+export function TimerButton({ t, inline }: { t: Task; inline?: boolean }) {
   const [, tick] = useState(0);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -57,27 +57,39 @@ export function TimerButton({ t }: { t: Task }) {
     return () => document.removeEventListener('pointerdown', h);
   }, [open]);
   const ms = spentIn(t);
-  const icon = 'rounded p-1 text-ink/55 hover:bg-ink/[.06]';
+  const icon = 'rounded p-1 text-ink/55 outline-none hover:bg-ink/[.06]';
+  const row = (
+    <>
+      <button type="button" title={t.runningSince ? 'Dừng bấm giờ' : 'Bấm giờ'} onClick={() => toggleTimer(t.id)}
+        className={t.runningSince ? 'rounded bg-[#2f80ed] p-1 text-white outline-none' : icon}><Timer size={14} /></button>
+      <button type="button" title="Chọn giờ" onClick={() => setOpen(o => !o)} className={clsx(icon, open && 'bg-ink/[.06] text-ink')}><Clock size={14} /></button>
+      <span className={clsx('pl-1', t.runningSince ? 'text-[#2f80ed]' : 'text-ink/55')}>
+        {t.runningSince ? new Date(Date.now() - t.runningSince).toISOString().slice(11, 19) : ms > 0 ? fmtDuration(ms) : inline && 'Chưa ghi nhận'}
+      </span>
+    </>
+  );
+  // Detail view: form flows below the row instead of floating over neighbouring fields.
+  if (inline) return (
+    <div ref={ref as never} className="w-full" onPointerDown={stop} onClick={stop} onKeyDown={stop}>
+      <div className="flex items-center gap-0.5 text-xs font-medium tabular-nums">{row}</div>
+      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="mt-2 max-w-sm border border-ink/10" />}
+    </div>
+  );
   return (
     <span ref={ref} className="relative inline-flex w-[124px] shrink-0 items-center gap-0.5 text-xs font-medium tabular-nums"
       onPointerDown={stop} onClick={stop} onKeyDown={stop}>
-      <button type="button" title={t.runningSince ? 'Dừng bấm giờ' : 'Bấm giờ'} onClick={() => toggleTimer(t.id)}
-        className={t.runningSince ? 'rounded bg-[#2f80ed] p-1 text-white' : icon}><Timer size={14} /></button>
-      <button type="button" title="Chọn giờ" onClick={() => setOpen(o => !o)} className={icon}><Clock size={14} /></button>
-      <span className={clsx('pl-1', t.runningSince ? 'text-[#2f80ed]' : 'text-ink/55')}>
-        {t.runningSince ? new Date(Date.now() - t.runningSince).toISOString().slice(11, 19) : ms > 0 && fmtDuration(ms)}
-      </span>
-      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} />}
+      {row}
+      {open && <ManualTime id={t.id} onDone={() => setOpen(false)} className="absolute top-full right-0 z-50 mt-1 w-64" />}
     </span>
   );
 }
 
-function ManualTime({ id, onDone }: { id: string; onDone: () => void }) {
+function ManualTime({ id, onDone, className }: { id: string; onDone: () => void; className: string }) {
   const [v, setV] = useState({ day: format(new Date(), 'yyyy-MM-dd'), from: '08:00', to: '09:00' });
   const s = new Date(`${v.day}T${v.from}`).getTime(), e = new Date(`${v.day}T${v.to}`).getTime();
   const ok = e > s;
   return (
-    <form className="card absolute top-full right-0 z-50 mt-1 w-64 space-y-2 p-3 text-sm font-normal"
+    <form className={clsx('card space-y-2 p-3 text-sm font-normal', className)}
       onSubmit={async ev => { ev.preventDefault(); if (ok) { await addLog(id, s, e); onDone(); } }}>
       <div className="font-semibold">Thêm thời gian làm việc</div>
       <input type="date" className="input w-full" value={v.day} onChange={x => setV({ ...v, day: x.target.value })} />
@@ -200,7 +212,7 @@ export function TaskModal({ draft, onClose }: { draft: Draft; onClose: () => voi
       ['Dự án', <span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: project?.color }} />{project?.name}</span>],
       ['Người phụ trách', t.assignee ? <span className="flex items-center gap-2"><Avatar name={t.assignee} />{t.assignee}</span> : <span className="text-zinc-400">Chưa giao</span>],
       ['Trạng thái', <StatusBadge s={live?.status ?? t.status!} />],
-      ['Thời gian xử lý', live && <span className="flex items-center gap-2"><TimerButton t={live} />{!spentIn(live) && !live.runningSince && <span className="text-zinc-400">Bấm đồng hồ để bắt đầu</span>}</span>],
+      ['Thời gian xử lý', live && <TimerButton t={live} inline />],
       ['Ưu tiên', <PriorityBadge p={t.priority!} />],
       ['Hạn chót', t.due ? format(parseISO(t.due), 'dd/MM/yyyy') : <span className="text-zinc-400">Không có</span>],
       ['Nhãn', t.tags?.length ? t.tags.map(g => `#${g}`).join('  ') : <span className="text-zinc-400">Không có</span>],
