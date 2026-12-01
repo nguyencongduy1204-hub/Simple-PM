@@ -28,7 +28,7 @@ export default function Tasks() {
 
   return (
     <div className="mx-auto max-w-6xl p-8">
-      <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Tất cả task</h1>
+      <h1 className="mb-6 text-2xl font-bold">Tất cả task</h1>
       <div className="mb-5 flex flex-wrap gap-2.5">
         <div className="relative min-w-60 flex-1">
           <Search size={18} className="absolute top-2.5 left-3 text-zinc-400" />

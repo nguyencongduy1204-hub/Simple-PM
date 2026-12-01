@@ -24,7 +24,7 @@ export default function Notes() {
     <div className="flex h-full">
       <div className="flex w-80 shrink-0 flex-col border-r border-zinc-200/80 bg-white/50 p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h1 className="text-2xl font-extrabold tracking-tight">Ghi chú</h1>
+          <h1 className="text-xl font-bold">Ghi chú</h1>
           <button className="btn-primary !p-2" title="Ghi chú mới" onClick={create}><Plus size={18} /></button>
         </div>
         <div className="relative mb-3">
@@ -34,7 +34,7 @@ export default function Notes() {
         <div className="flex-1 space-y-1 overflow-y-auto">
           {list.map(n => (
             <button key={n.id} onClick={() => setSel(n.id)}
-              className={clsx('w-full rounded-xl px-3 py-2.5 text-left transition-colors', n.id === cur?.id ? 'bg-zinc-900 text-white' : 'hover:bg-zinc-200/60')}>
+              className={clsx('w-full rounded-md px-3 py-2.5 text-left', n.id === cur?.id ? 'bg-ink/[.08] text-ink' : 'hover:bg-zinc-200/60')}>
               <div className="truncate font-semibold">{n.title || 'Không tiêu đề'}</div>
               <div className={clsx('truncate text-sm', n.id === cur?.id ? 'text-zinc-300' : 'text-zinc-500')}>{n.content.split('\n')[0] || '…'}</div>
             </button>
@@ -48,9 +48,9 @@ export default function Notes() {
             <button className="btn-ghost !p-2 hover:!text-rose-600" title="Xóa ghi chú"
               onClick={() => confirm('Xóa ghi chú này?') && db.notes.delete(cur.id)}><Trash2 size={18} /></button>
           </div>
-          <input className="mb-4 bg-transparent text-3xl font-extrabold tracking-tight outline-none placeholder:text-zinc-300" placeholder="Tiêu đề"
+          <input className="mb-4 bg-transparent text-2xl font-bold outline-none placeholder:text-zinc-300" placeholder="Tiêu đề"
             defaultValue={cur.title} onChange={e => update({ title: e.target.value })} />
-          <textarea className="flex-1 resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-zinc-300" placeholder="Viết gì đó…"
+          <textarea className="flex-1 resize-none bg-transparent leading-relaxed outline-none placeholder:text-zinc-300" placeholder="Viết gì đó…"
             defaultValue={cur.content} onChange={e => update({ content: e.target.value })} />
         </div>
       ) : (

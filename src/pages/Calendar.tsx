@@ -14,7 +14,7 @@ export default function CalendarPage() {
   return (
     <div className="flex h-full flex-col p-6">
       <header className="mb-4 flex items-center gap-2">
-        <h1 className="flex-1 text-3xl font-extrabold tracking-tight">Tháng {format(month, 'MM/yyyy')}</h1>
+        <h1 className="flex-1 text-2xl font-bold">Tháng {format(month, 'MM/yyyy')}</h1>
         <button className="btn-ghost" onClick={() => setMonth(startOfMonth(new Date()))}>Hôm nay</button>
         <button className="btn-ghost !p-1.5" onClick={() => setMonth(m => addMonths(m, -1))}><ChevronLeft size={18} /></button>
         <button className="btn-ghost !p-1.5" onClick={() => setMonth(m => addMonths(m, 1))}><ChevronRight size={18} /></button>
@@ -28,7 +28,7 @@ export default function CalendarPage() {
           return (
             <div key={key} className={`group min-h-24 border-r border-b border-zinc-100 p-1.5 ${isSameMonth(d, month) ? '' : 'bg-zinc-50/70 text-zinc-400'}`}
               onDoubleClick={() => setDraft({ due: key })}>
-              <div className={`mb-1 grid size-6 place-items-center rounded-full text-xs ${isToday(d) ? 'bg-indigo-600 font-medium text-white' : ''}`}>{format(d, 'd')}</div>
+              <div className={`mb-1 grid size-6 place-items-center rounded-full text-xs ${isToday(d) ? 'bg-ink font-medium text-white' : ''}`}>{format(d, 'd')}</div>
               <div className="space-y-0.5">
                 {tasks.filter(t => t.due === key).map(t => (
                   <button key={t.id} onClick={() => setDraft(t)}
