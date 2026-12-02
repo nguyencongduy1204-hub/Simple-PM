@@ -38,3 +38,4 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .dev.vars*
 !.dev.vars.example
 !.env.example
+qlda-backup-2026-12-02.json
