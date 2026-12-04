@@ -19,7 +19,8 @@ export interface Task {
   assignee: string; order: number; createdAt: number; doneAt?: number;
   logs: { s: number; e: number }[]; runningSince?: number;
 }
-export interface Note { id: string; title: string; content: string; updatedAt: number }
+/** `parentId` set → level-2 note nested under that level-1 note. Not indexed, so no schema bump. */
+export interface Note { id: string; title: string; content: string; updatedAt: number; parentId?: string }
 
 export const db = new Dexie('qlda') as Dexie & {
   projects: EntityTable<Project, 'id'>;

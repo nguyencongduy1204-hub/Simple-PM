@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
 import { format, startOfToday } from 'date-fns';
-import { fmtDuration, isOverdue, PriorityBadge, DueBadge, StatusBadge, TimerButton, useProjects, useTasks, type Draft } from '../ui';
-import { spentIn, type Task } from '../db';
+import { fmtDuration, isOverdue, PriorityBadge, DueBadge, StatusBadge, TimerButton, type Draft } from '../ui';
+import { spentIn, type Project, type Task } from '../db';
 
-export default function Dashboard() {
-  const setDraft = useOutletContext<(d: Draft) => void>();
-  const projects = useProjects();
-  const tasks = useTasks();
+export default function Dashboard({ tasks, projects, open: setDraft, pick }:
+  { tasks: Task[]; projects: Project[]; open: (d: Draft) => void; pick: (projectId: string) => void }) {
   const today = format(new Date(), 'yyyy-MM-dd');
   const open = tasks.filter(t => t.status !== 'done');
   const overdue = open.filter(isOverdue);
@@ -47,8 +44,7 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="space-y-6 p-8">
-      <h1 className="text-2xl font-bold">Tổng quan</h1>
+    <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {stats.map(s => (
           <div key={s.label} className={`card p-4`}>
@@ -97,16 +93,16 @@ export default function Dashboard() {
           const done = pt.filter(t => t.status === 'done').length;
           const pct = pt.length ? Math.round((done / pt.length) * 100) : 0;
           return (
-            <Link key={p.id} to={`/p/${p.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-zinc-50">
+            <button key={p.id} onClick={() => pick(p.id)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-zinc-50">
               <span className="size-2.5 rounded-full" style={{ background: p.color }} />
               <span className="w-48 truncate">{p.name}</span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color }} />
               </div>
               <span className="w-24 text-right text-xs text-zinc-500">{done}/{pt.length} · {pct}%</span>
-            </Link>
+            </button>
           );
-        }) : <p className="text-sm text-zinc-400">Chưa có dự án. Bấm + ở thanh bên để tạo.</p>}
+        }) : <p className="text-sm text-zinc-400">Chưa có dự án. Bấm "+ Dự án" ở trên để tạo.</p>}
       </section>
     </div>
   );
